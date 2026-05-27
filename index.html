@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Youth of John Paul II — Member Counter</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Figtree:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --royal:     #1a3a6e;
+  --royal-mid: #25508c;
+  --royal-lt:  #2e63aa;
+  --cream:     #f5f1ea;
+  --cream-dk:  #ece6d8;
+  --white:     #ffffff;
+  --ink:       #1c1c1e;
+  --ink-soft:  #3d3d40;
+  --ink-muted: #7a7a80;
+  --divider:   #ddd8ce;
+  --blue-line: #2e63aa;
+  --red-line:  #c0392b;
+  --shadow-sm: 0 1px 6px rgba(26,58,110,0.08);
+  --shadow-md: 0 4px 20px rgba(26,58,110,0.12);
+  --shadow-lg: 0 12px 48px rgba(26,58,110,0.18);
+}
+
+body {
+  font-family: 'Figtree', sans-serif;
+  background: var(--cream);
+  color: var(--ink);
+  min-height: 100vh;
+  padding: 36px 20px 80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* ── Header ── */
+.header {
+  text-align: center;
+  margin-bottom: 32px;
+  animation: up 0.55s ease both;
+}
+
+.cross-icon {
+  display: inline-block;
+  width: 28px; height: 28px;
+  position: relative;
+  margin-bottom: 10px;
+}
+.cross-icon::before,
+.cross-icon::after {
+  content: '';
+  position: absolute;
+  background: var(--royal);
+  border-radius: 2px;
+}
+.cross-icon::before { width: 4px; height: 100%; left: 50%; transform: translateX(-50%); }
+.cross-icon::after  { width: 100%; height: 4px; top: 30%; }
+
+.eyebrow {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--royal-mid);
+  margin-bottom: 8px;
+}
+
+h1 {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(22px, 4.5vw, 34px);
+  color: var(--royal);
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+/* ── Stat row ── */
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+  width: 100%;
+  max-width: 640px;
+  margin-bottom: 20px;
+  animation: up 0.55s 0.08s ease both;
+}
+
+.stat-card {
+  background: var(--white);
+  border: 1.5px solid var(--divider);
+  border-radius: 12px;
+  padding: 16px 14px;
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.2s;
+}
+.stat-card:hover { box-shadow: var(--shadow-md); }
+
+.stat-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.stat-label.blue  { color: var(--blue-line); }
+.stat-label.red   { color: var(--red-line); }
+.stat-label.total { color: var(--royal); }
+
+.stat-num {
+  font-family: 'Playfair Display', serif;
+  font-size: clamp(28px, 5vw, 38px);
+  line-height: 1;
+  transition: transform 0.25s ease;
+}
+.stat-num.blue  { color: var(--blue-line); }
+.stat-num.red   { color: var(--red-line); }
+.stat-num.total { color: var(--royal); }
+
+@keyframes pop {
+  0%   { transform: scale(1); }
+  45%  { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+.pop { animation: pop 0.3s ease; }
+
+/* ── Graph card ── */
+.graph-card {
+  width: 100%;
+  max-width: 640px;
+  background: var(--white);
+  border: 1.5px solid var(--divider);
+  border-radius: 16px;
+  padding: 24px 20px 20px;
+  box-shadow: var(--shadow-md);
+  margin-bottom: 20px;
+  animation: up 0.55s 0.16s ease both;
+}
+
+/* ── Tabs ── */
+.tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+
+.tab {
+  flex: 1;
+  padding: 8px 0;
+  font-family: 'Figtree', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1.5px solid var(--divider);
+  border-radius: 8px;
+  background: var(--cream);
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.tab:hover { border-color: var(--royal-lt); color: var(--royal); }
+.tab.active {
+  background: var(--royal);
+  border-color: var(--royal);
+  color: var(--white);
+}
+
+/* ── Legend ── */
+.legend {
+  display: flex;
+  gap: 20px;
+  margin-bottom: 14px;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+.legend-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ── Chart ── */
+.chart-wrap {
+  position: relative;
+  height: 220px;
+}
+
+.no-data-msg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-muted);
+  font-size: 13px;
+  gap: 6px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.no-data-msg.show { opacity: 1; }
+.no-data-msg svg { opacity: 0.3; }
+
+/* ── Status ── */
+.status-bar {
+  width: 100%;
+  max-width: 640px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  min-height: 18px;
+  margin-bottom: 4px;
+  animation: up 0.55s 0.22s ease both;
+  letter-spacing: 0.02em;
+}
+.status-bar.saving { color: var(--royal-lt); }
+.status-bar.saved  { color: #2e7d52; }
+.status-bar.error  { color: #c0392b; }
+
+/* ── Floating FAB ── */
+.fab-wrap {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  z-index: 100;
+}
+
+.fab {
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  background: var(--royal);
+  border: none;
+  color: white;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: var(--shadow-lg);
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.18s, transform 0.18s;
+  position: relative;
+  z-index: 2;
+}
+.fab:hover { background: var(--royal-lt); transform: rotate(45deg); }
+.fab.open  { transform: rotate(45deg); background: var(--ink); }
+
+.fab-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.fab-menu.open {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: all;
+}
+
+.fab-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  animation: none;
+}
+
+.fab-item-label {
+  background: var(--white);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 7px 13px;
+  border-radius: 8px;
+  box-shadow: var(--shadow-md);
+  border: 1.5px solid var(--divider);
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s;
+}
+.fab-item:hover .fab-item-label {
+  background: var(--cream);
+  border-color: var(--royal-lt);
+}
+
+.fab-item-dot {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: white;
+  box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
+}
+.fab-item-dot.blue-add    { background: var(--blue-line); }
+.fab-item-dot.blue-sub    { background: #1a4a8a; }
+.fab-item-dot.red-add     { background: var(--red-line); }
+.fab-item-dot.red-sub     { background: #8b2020; }
+
+/* ── Footer ── */
+.footer {
+  width: 100%; max-width: 640px;
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  opacity: 0.5;
+  margin-top: 8px;
+  letter-spacing: 0.04em;
+}
+
+@keyframes up {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="cross-icon"></div>
+  <div class="eyebrow">Youth of John Paul II</div>
+  <h1>Member Counter</h1>
+</div>
+
+<!-- Stat cards -->
+<div class="stats">
+  <div class="stat-card">
+    <div class="stat-label blue">Lewiston</div>
+    <div class="stat-num blue" id="lewisNum">—</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label total">Total</div>
+    <div class="stat-num total" id="totalNum">—</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label red">Orlando</div>
+    <div class="stat-num red" id="orlandoNum">—</div>
+  </div>
+</div>
+
+<!-- Graph card -->
+<div class="graph-card">
+  <div class="tabs">
+    <button class="tab active" data-view="5m">5 Months</button>
+    <button class="tab" data-view="1y">1 Year</button>
+    <button class="tab" data-view="all">All Time</button>
+  </div>
+  <div class="legend">
+    <div class="legend-item">
+      <div class="legend-dot" style="background:var(--blue-line)"></div>
+      Lewiston
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background:var(--red-line)"></div>
+      Orlando
+    </div>
+  </div>
+  <div class="chart-wrap">
+    <canvas id="myChart"></canvas>
+    <div class="no-data-msg" id="noDataMsg">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3v18h18"/><path d="M7 16l4-4 4 4 4-4"/></svg>
+      No recorded data yet for this period.
+    </div>
+  </div>
+</div>
+
+<div class="status-bar" id="statusBar">Connecting…</div>
+
+<!-- Floating action button -->
+<div class="fab-wrap" id="fabWrap">
+  <div class="fab-menu" id="fabMenu">
+    <div class="fab-item" onclick="adjustMember('lewis',1)">
+      <div class="fab-item-label">Add Lewiston Member</div>
+      <div class="fab-item-dot blue-add">+</div>
+    </div>
+    <div class="fab-item" onclick="adjustMember('lewis',-1)">
+      <div class="fab-item-label">Remove Lewiston Member</div>
+      <div class="fab-item-dot blue-sub">−</div>
+    </div>
+    <div class="fab-item" onclick="adjustMember('orlando',1)">
+      <div class="fab-item-label">Add Orlando Member</div>
+      <div class="fab-item-dot red-add">+</div>
+    </div>
+    <div class="fab-item" onclick="adjustMember('orlando',-1)">
+      <div class="fab-item-label">Remove Orlando Member</div>
+      <div class="fab-item-dot red-sub">−</div>
+    </div>
+  </div>
+  <button class="fab" id="fabBtn" title="Adjust members">+</button>
+</div>
+
+<div class="footer">Youth of John Paul II &nbsp;·&nbsp; Data stored in Firebase</div>
+
+<script>
+// ── Firebase ──────────────────────────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyCyHVjWOJ9uwYI7uqgKkCDL5nw8QR0F1gg",
+  authDomain: "yjp2-memeber-counter.firebaseapp.com",
+  databaseURL: "https://yjp2-memeber-counter-default-rtdb.firebaseio.com",
+  projectId: "yjp2-memeber-counter",
+  storageBucket: "yjp2-memeber-counter.firebasestorage.app",
+  messagingSenderId: "972246836643",
+  appId: "1:972246836643:web:ff11e8d5784fee520e6616",
+  measurementId: "G-XNCTHJ4NSB"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const countersRef = db.ref('counters');
+const historyRef  = db.ref('history');
+
+// ── State ─────────────────────────────────────────────────
+let currentView = '5m';
+let chartInstance = null;
+let allHistory = {}; // { "2025-01": { lewis:40, orlando:43 }, ... }
+let currentLewis = 0;
+let currentOrlando = 0;
+
+// ── Seed initial data if DB is empty ──────────────────────
+countersRef.once('value', snap => {
+  if (!snap.val()) {
+    countersRef.set({ lewis: 40, orlando: 43 });
+  }
+});
+
+// ── Live counter listener ─────────────────────────────────
+countersRef.on('value', snap => {
+  const d = snap.val();
+  if (!d) return;
+  currentLewis   = Number(d.lewis   ?? 0);
+  currentOrlando = Number(d.orlando ?? 0);
+  animateNum('lewisNum',   currentLewis);
+  animateNum('orlandoNum', currentOrlando);
+  animateNum('totalNum',   currentLewis + currentOrlando);
+  setStatus('Live', 'saved');
+});
+
+// ── Live history listener ────────────────────────────────
+historyRef.on('value', snap => {
+  allHistory = snap.val() || {};
+  renderChart();
+});
+
+// ── Adjust member counts ──────────────────────────────────
+function adjustMember(chapter, delta) {
+  closeFab();
+  setStatus('Saving…', 'saving');
+
+  countersRef.once('value', snap => {
+    const d = snap.val() || { lewis: 0, orlando: 0 };
+    const newVal = Math.max(0, Number(d[chapter] || 0) + delta);
+    const update = {};
+    update[chapter] = newVal;
+
+    countersRef.update(update).then(() => {
+      // Record in history for current month
+      const key = getMonthKey(new Date());
+      historyRef.child(key).once('value', hSnap => {
+        const cur = hSnap.val() || {};
+        const fullCounts = { lewis: currentLewis, orlando: currentOrlando };
+        fullCounts[chapter] = newVal;
+        historyRef.child(key).set(fullCounts).then(() => {
+          setStatus('Saved', 'saved');
+        });
+      });
+    }).catch(e => setStatus('Error: ' + e.message, 'error'));
+  });
+}
+
+// ── Chart rendering ───────────────────────────────────────
+function getMonthKey(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+
+function getMonthLabel(key) {
+  const [y, m] = key.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleString('default', { month: 'short', year: '2-digit' });
+}
+
+function getViewKeys() {
+  const now = new Date();
+  const keys = [];
+  let months = currentView === '5m' ? 5 : currentView === '1y' ? 12 : 60;
+  for (let i = months - 1; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    keys.push(getMonthKey(d));
+  }
+  return keys;
+}
+
+function renderChart() {
+  const keys = getViewKeys();
+  const labels = [];
+  const lewisData = [];
+  const orlandoData = [];
+  let hasAny = false;
+
+  keys.forEach(k => {
+    labels.push(getMonthLabel(k));
+    const entry = allHistory[k];
+    // Only show a data point if the month is in the past (fully completed)
+    // Current month is excluded from historical graph — it shows live in the stat cards
+    const [ky, km] = k.split('-').map(Number);
+    const now = new Date();
+    const isPast = (ky < now.getFullYear()) || (ky === now.getFullYear() && km < now.getMonth() + 1);
+
+    if (isPast && entry) {
+      lewisData.push(entry.lewis ?? null);
+      orlandoData.push(entry.orlando ?? null);
+      hasAny = true;
+    } else {
+      lewisData.push(null);
+      orlandoData.push(null);
+    }
+  });
+
+  document.getElementById('noDataMsg').classList.toggle('show', !hasAny);
+
+  const ctx = document.getElementById('myChart').getContext('2d');
+
+  if (chartInstance) chartInstance.destroy();
+
+  chartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Lewiston',
+          data: lewisData,
+          borderColor: '#2e63aa',
+          backgroundColor: 'rgba(46,99,170,0.08)',
+          borderWidth: 2.5,
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          pointBackgroundColor: '#2e63aa',
+          pointBorderColor: '#fff',
+          pointBorderWidth: 2,
+          tension: 0.35,
+          fill: true,
+          spanGaps: false,
+        },
+        {
+          label: 'Orlando',
+          data: orlandoData,
+          borderColor: '#c0392b',
+          backgroundColor: 'rgba(192,57,43,0.07)',
+          borderWidth: 2.5,
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          pointBackgroundColor: '#c0392b',
+          pointBorderColor: '#fff',
+          pointBorderWidth: 2,
+          tension: 0.35,
+          fill: true,
+          spanGaps: false,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1c1c1e',
+          titleFont: { family: 'Figtree', size: 12, weight: '600' },
+          bodyFont:  { family: 'Figtree', size: 12 },
+          padding: 10,
+          cornerRadius: 8,
+          callbacks: {
+            label: ctx => `  ${ctx.dataset.label}: ${ctx.parsed.y ?? '—'} members`
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(0,0,0,0.05)' },
+          ticks: {
+            font: { family: 'Figtree', size: 11 },
+            color: '#7a7a80',
+          }
+        },
+        y: {
+          grid: { color: 'rgba(0,0,0,0.05)' },
+          ticks: {
+            font: { family: 'Figtree', size: 11 },
+            color: '#7a7a80',
+            stepSize: 5,
+          },
+          beginAtZero: false,
+        }
+      }
+    }
+  });
+}
+
+// ── Tab switching ─────────────────────────────────────────
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    btn.classList.add('active');
+    currentView = btn.dataset.view;
+    renderChart();
+  });
+});
+
+// ── FAB toggle ────────────────────────────────────────────
+const fabBtn  = document.getElementById('fabBtn');
+const fabMenu = document.getElementById('fabMenu');
+
+fabBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  const open = fabMenu.classList.toggle('open');
+  fabBtn.classList.toggle('open', open);
+});
+
+document.addEventListener('click', () => closeFab());
+fabMenu.addEventListener('click', e => e.stopPropagation());
+
+function closeFab() {
+  fabMenu.classList.remove('open');
+  fabBtn.classList.remove('open');
+}
+
+// ── Helpers ───────────────────────────────────────────────
+function animateNum(id, val) {
+  const el = document.getElementById(id);
+  if (el.textContent === String(val)) return;
+  el.textContent = val;
+  el.classList.remove('pop');
+  void el.offsetWidth;
+  el.classList.add('pop');
+}
+
+function setStatus(msg, type) {
+  const el = document.getElementById('statusBar');
+  el.textContent = msg;
+  el.className = 'status-bar ' + (type || '');
+}
+</script>
+</body>
+</html>
